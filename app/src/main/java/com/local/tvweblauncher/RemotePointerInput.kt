@@ -11,7 +11,7 @@ object RemotePointerInput {
         data object Hide : Action
     }
 
-    fun actionFor(keyCode: Int, isPointerActive: Boolean): Action? {
+    fun actionFor(keyCode: Int, isPointerActive: Boolean, repeatCount: Int): Action? {
         if (!isPointerActive) {
             return null
         }
@@ -23,8 +23,8 @@ object RemotePointerInput {
             KeyEvent.KEYCODE_DPAD_DOWN -> Action.Move(0, 1)
             KeyEvent.KEYCODE_DPAD_CENTER,
             KeyEvent.KEYCODE_ENTER,
-            -> Action.Tap
-            KeyEvent.KEYCODE_BACK -> Action.Hide
+            -> Action.Tap.takeIf { repeatCount == 0 }
+            KeyEvent.KEYCODE_BACK -> Action.Hide.takeIf { repeatCount == 0 }
             else -> null
         }
     }
