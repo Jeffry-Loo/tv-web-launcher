@@ -18,6 +18,7 @@ import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -29,12 +30,14 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.io.ByteArrayInputStream
 import java.util.UUID
 
 class MainActivity : Activity() {
     private val bookmarkStore by lazy { BookmarkStore(this) }
     private val browserPreferences by lazy { BrowserPreferences(this) }
     private val homeUrlStore by lazy { HomeUrlStore(this) }
+    private val webRequestPolicy = WebRequestPolicy()
     private val pointerHandler = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var pointerOverlay: RemotePointerOverlay? = null
@@ -252,6 +255,7 @@ class MainActivity : Activity() {
 
         webView = createdWebView
         createdWebView.apply {
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             setBackgroundColor(Color.BLACK)
             isFocusable = true
             isFocusableInTouchMode = true
@@ -261,14 +265,52 @@ class MainActivity : Activity() {
                 databaseEnabled = true
                 loadWithOverviewMode = true
                 useWideViewPort = true
-                mediaPlaybackRequiresUserGesture = false
+                mediaPlaybackRequiresUserGesture = browserPreferences.performanceMode
+                javaScriptCanOpenWindowsAutomatically = false
+                setSupportMultipleWindows(browserPreferences.adProtection)
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                 setSupportZoom(true)
                 builtInZoomControls = false
                 displayZoomControls = false
             }
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onCreateWindow(
+                    view: WebView,
+                    isDialog: Boolean,
+                    isUserGesture: Boolean,
+                    resultMsg: android.os.Message,
+                ): Boolean {
+                    if (browserPreferences.adProtection) return false
+
+                    val targetUrl = view.hitTestResult.extra ?: return false
+                    if (targetUrl.startsWith("http://") || targetUrl.startsWith("https://")) {
+                        view.loadUrl(targetUrl)
+                    }
+                    return false
+                }
+            }
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest,
+                ): WebResourceResponse? {
+                    val shouldBlock = webRequestPolicy.shouldBlock(
+                        url = request.url.toString(),
+                        isForMainFrame = request.isForMainFrame,
+                        enabled = browserPreferences.adProtection,
+                    )
+                    if (!shouldBlock) return null
+
+                    return WebResourceResponse(
+                        "text/plain",
+                        "UTF-8",
+                        204,
+                        "No Content",
+                        emptyMap(),
+                        ByteArrayInputStream(byteArrayOf()),
+                    )
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
                     request: WebResourceRequest,
@@ -437,6 +479,26 @@ class MainActivity : Activity() {
                 intArrayOf(),
                 rounded(Color.rgb(31, 111, 235)),
             )
+        }
+    }
+
+    override fun onPause() {
+        if (browserPreferences.performanceMode) {
+            webView?.apply {
+                onPause()
+                pauseTimers()
+            }
+        }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (browserPreferences.performanceMode) {
+            webView?.apply {
+                resumeTimers()
+                onResume()
+            }
         }
     }
 
