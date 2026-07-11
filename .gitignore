@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+.worktrees/
+build/
+local.properties
+*.iml
+
+app/build/
