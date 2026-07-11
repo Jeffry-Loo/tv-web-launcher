@@ -26,12 +26,14 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.util.UUID
 
 class MainActivity : Activity() {
     private val bookmarkStore by lazy { BookmarkStore(this) }
+    private val browserPreferences by lazy { BrowserPreferences(this) }
     private val homeUrlStore by lazy { HomeUrlStore(this) }
     private val pointerHandler = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
@@ -115,6 +117,22 @@ class MainActivity : Activity() {
             addView(saveBookmarkButton.withLeftMargin(14.dp()))
         }
         root.addView(addressRow.withTopMargin(28.dp()))
+
+        val settingsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                settingSwitch("性能模式", browserPreferences.performanceMode) { enabled ->
+                    browserPreferences.performanceMode = enabled
+                },
+            )
+            addView(
+                settingSwitch("广告与弹窗保护", browserPreferences.adProtection) { enabled ->
+                    browserPreferences.adProtection = enabled
+                }.withLeftMargin(14.dp()),
+            )
+        }
+        root.addView(settingsRow.withTopMargin(20.dp()))
 
         root.addView(
             textView(
@@ -337,6 +355,25 @@ class MainActivity : Activity() {
             minHeight = 52.dp()
             minWidth = 120.dp()
             isFocusable = true
+        }
+    }
+
+    private fun settingSwitch(
+        text: String,
+        isChecked: Boolean,
+        onCheckedChange: (Boolean) -> Unit,
+    ): Switch {
+        return Switch(this).apply {
+            this.text = text
+            this.isChecked = isChecked
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            background = buttonBackground()
+            setPadding(18.dp(), 8.dp(), 18.dp(), 8.dp())
+            minHeight = 52.dp()
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setOnCheckedChangeListener { _, checked -> onCheckedChange(checked) }
         }
     }
 
