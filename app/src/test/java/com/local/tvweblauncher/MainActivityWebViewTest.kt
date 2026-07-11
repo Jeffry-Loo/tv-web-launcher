@@ -2,12 +2,14 @@ package com.local.tvweblauncher
 
 import android.content.Context
 import android.net.Uri
+import android.os.Message
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -61,6 +63,21 @@ class MainActivityWebViewTest {
     }
 
     @Test
+    fun rejectsNewWindowWhenAdProtectionIsEnabled() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val webView = activity.findWebView()
+
+        val created = shadowOf(webView).webChromeClient.onCreateWindow(
+            webView,
+            false,
+            true,
+            Message.obtain(),
+        )
+
+        assertFalse(created)
+    }
+
+    @Test
     fun pausesAndResumesWebViewInPerformanceMode() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val webView = controller.get().findWebView()
@@ -71,6 +88,20 @@ class MainActivityWebViewTest {
 
         assertTrue(shadowWebView.wasOnPauseCalled())
         assertTrue(shadowWebView.wasOnResumeCalled())
+    }
+
+    @Test
+    fun doesNotPauseOrResumeWebViewOutsidePerformanceMode() {
+        BrowserPreferences(context).performanceMode = false
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val webView = controller.get().findWebView()
+        val shadowWebView = shadowOf(webView)
+
+        controller.pause()
+        controller.resume()
+
+        assertFalse(shadowWebView.wasOnPauseCalled())
+        assertFalse(shadowWebView.wasOnResumeCalled())
     }
 
     private fun MainActivity.findWebView(): WebView {
