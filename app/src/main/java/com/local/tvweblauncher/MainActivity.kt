@@ -130,7 +130,7 @@ class MainActivity : Activity() {
                 },
             )
             addView(
-                settingSwitch("广告与弹窗保护", browserPreferences.adProtection) { enabled ->
+                settingSwitch("广告与追踪保护", browserPreferences.adProtection) { enabled ->
                     browserPreferences.adProtection = enabled
                 }.withLeftMargin(14.dp()),
             )

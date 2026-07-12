@@ -10,7 +10,7 @@ This app is intentionally small:
 - Use a forced landscape layout for TV-style screens.
 - Show a readable error page when the main page fails to load.
 - Reduce background WebView work with an optional performance mode.
-- Block common ad/tracker subresources and reject popup windows with optional protection.
+- Block common ad/tracker subresources and prevent separate popup windows.
 
 It does not include any built-in media, manga, novel, or video source. It does not scrape pages, parse streams, bypass memberships or rewarded access, export cookies, or bypass website protection.
 
@@ -51,7 +51,7 @@ com.local.tvweblauncher/.MainActivity
 - Pressing Back with no WebView history returns to the input screen.
 - Long-pressing a bookmark deletes it.
 - Performance mode is enabled by default. It requires a user gesture for media playback and pauses WebView work while the app is in the background.
-- Ad and popup protection is enabled by default. Both settings can be changed from the home screen and are saved locally.
+- Ad and tracker protection is enabled by default and can be changed from the home screen. Separate popup windows remain disabled for TV compatibility.
 
 ## TV Remote Pointer
 
