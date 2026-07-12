@@ -18,6 +18,7 @@ import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -26,13 +27,17 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.io.ByteArrayInputStream
 import java.util.UUID
 
 class MainActivity : Activity() {
     private val bookmarkStore by lazy { BookmarkStore(this) }
+    private val browserPreferences by lazy { BrowserPreferences(this) }
     private val homeUrlStore by lazy { HomeUrlStore(this) }
+    private val webRequestPolicy = WebRequestPolicy()
     private val pointerHandler = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var pointerOverlay: RemotePointerOverlay? = null
@@ -115,6 +120,22 @@ class MainActivity : Activity() {
             addView(saveBookmarkButton.withLeftMargin(14.dp()))
         }
         root.addView(addressRow.withTopMargin(28.dp()))
+
+        val settingsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                settingSwitch("性能模式", browserPreferences.performanceMode) { enabled ->
+                    browserPreferences.performanceMode = enabled
+                },
+            )
+            addView(
+                settingSwitch("广告与追踪保护", browserPreferences.adProtection) { enabled ->
+                    browserPreferences.adProtection = enabled
+                }.withLeftMargin(14.dp()),
+            )
+        }
+        root.addView(settingsRow.withTopMargin(20.dp()))
 
         root.addView(
             textView(
@@ -234,6 +255,7 @@ class MainActivity : Activity() {
 
         webView = createdWebView
         createdWebView.apply {
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             setBackgroundColor(Color.BLACK)
             isFocusable = true
             isFocusableInTouchMode = true
@@ -243,7 +265,9 @@ class MainActivity : Activity() {
                 databaseEnabled = true
                 loadWithOverviewMode = true
                 useWideViewPort = true
-                mediaPlaybackRequiresUserGesture = false
+                mediaPlaybackRequiresUserGesture = browserPreferences.performanceMode
+                javaScriptCanOpenWindowsAutomatically = false
+                setSupportMultipleWindows(false)
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                 setSupportZoom(true)
                 builtInZoomControls = false
@@ -251,6 +275,27 @@ class MainActivity : Activity() {
             }
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest,
+                ): WebResourceResponse? {
+                    val shouldBlock = webRequestPolicy.shouldBlock(
+                        url = request.url.toString(),
+                        isForMainFrame = request.isForMainFrame,
+                        enabled = browserPreferences.adProtection,
+                    )
+                    if (!shouldBlock) return null
+
+                    return WebResourceResponse(
+                        "text/plain",
+                        "UTF-8",
+                        204,
+                        "No Content",
+                        emptyMap(),
+                        ByteArrayInputStream(byteArrayOf()),
+                    )
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
                     request: WebResourceRequest,
@@ -340,6 +385,25 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun settingSwitch(
+        text: String,
+        isChecked: Boolean,
+        onCheckedChange: (Boolean) -> Unit,
+    ): Switch {
+        return Switch(this).apply {
+            this.text = text
+            this.isChecked = isChecked
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            background = buttonBackground()
+            setPadding(18.dp(), 8.dp(), 18.dp(), 8.dp())
+            minHeight = 52.dp()
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setOnCheckedChangeListener { _, checked -> onCheckedChange(checked) }
+        }
+    }
+
     private fun textView(
         text: String,
         textSize: Float,
@@ -380,26 +444,49 @@ class MainActivity : Activity() {
     }
 
     private fun buttonBackground(): StateListDrawable {
-        fun rounded(color: Int): GradientDrawable {
+        fun rounded(color: Int, hasFocusOutline: Boolean = false): GradientDrawable {
             return GradientDrawable().apply {
                 setColor(color)
                 cornerRadius = 8.dp().toFloat()
+                if (hasFocusOutline) {
+                    setStroke(4.dp(), Color.rgb(250, 204, 21))
+                }
             }
         }
 
         return StateListDrawable().apply {
             addState(
-                intArrayOf(android.R.attr.state_focused),
-                rounded(Color.rgb(35, 134, 54)),
+                intArrayOf(android.R.attr.state_pressed),
+                rounded(Color.rgb(55, 65, 81), hasFocusOutline = true),
             )
             addState(
-                intArrayOf(android.R.attr.state_pressed),
-                rounded(Color.rgb(35, 134, 54)),
+                intArrayOf(android.R.attr.state_focused),
+                rounded(Color.rgb(31, 41, 55), hasFocusOutline = true),
             )
             addState(
                 intArrayOf(),
                 rounded(Color.rgb(31, 111, 235)),
             )
+        }
+    }
+
+    override fun onPause() {
+        if (browserPreferences.performanceMode) {
+            webView?.apply {
+                onPause()
+                pauseTimers()
+            }
+        }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (browserPreferences.performanceMode) {
+            webView?.apply {
+                resumeTimers()
+                onResume()
+            }
         }
     }
 
@@ -432,18 +519,30 @@ class MainActivity : Activity() {
     }
 
     private fun handleRemoteKeyDown(event: KeyEvent): Boolean {
-        val pointerAction = RemotePointerInput.actionFor(event.keyCode, pointerState.isActive)
+        if (
+            event.repeatCount > 0 &&
+            consumedPointerKeyUpCode == event.keyCode &&
+            event.keyCode.isPointerSingleActionKey()
+        ) {
+            return true
+        }
+
+        val pointerAction = RemotePointerInput.actionFor(
+            event.keyCode,
+            pointerState.isActive,
+            event.repeatCount,
+        )
         if (pointerAction != null) {
             if (event.repeatCount == 0) {
                 consumedPointerKeyUpCode = event.keyCode
-                when (pointerAction) {
-                    is RemotePointerInput.Action.Move -> movePointer(
-                        horizontal = pointerAction.horizontal,
-                        vertical = pointerAction.vertical,
-                    )
-                    RemotePointerInput.Action.Tap -> dispatchPointerTap()
-                    RemotePointerInput.Action.Hide -> hidePointer()
-                }
+            }
+            when (pointerAction) {
+                is RemotePointerInput.Action.Move -> movePointer(
+                    horizontal = pointerAction.horizontal,
+                    vertical = pointerAction.vertical,
+                )
+                RemotePointerInput.Action.Tap -> dispatchPointerTap()
+                RemotePointerInput.Action.Hide -> hidePointer()
             }
             return true
         }
@@ -499,11 +598,13 @@ class MainActivity : Activity() {
 
     private fun movePointer(horizontal: Int, vertical: Int) {
         val browser = webView ?: return
+        val viewport = browser.parent as? View ?: browser
+        val minimumStep = 56.dp().toFloat()
         pointerState = pointerState.moveBy(
-            deltaX = horizontal * POINTER_MOVE_STEP_PX,
-            deltaY = vertical * POINTER_MOVE_STEP_PX,
-            width = browser.width,
-            height = browser.height,
+            deltaX = horizontal * PointerMovement.horizontalStep(viewport.width, minimumStep),
+            deltaY = vertical * PointerMovement.verticalStep(viewport.height, minimumStep),
+            width = viewport.width,
+            height = viewport.height,
         )
         pointerOverlay?.movePointer(pointerState.x, pointerState.y)
     }
@@ -558,8 +659,10 @@ class MainActivity : Activity() {
     private fun Int.isConfirmKey(): Boolean =
         this == KeyEvent.KEYCODE_DPAD_CENTER || this == KeyEvent.KEYCODE_ENTER
 
+    private fun Int.isPointerSingleActionKey(): Boolean =
+        isConfirmKey() || this == KeyEvent.KEYCODE_BACK
+
     private companion object {
         const val POINTER_HOLD_DURATION_MS = 700L
-        const val POINTER_MOVE_STEP_PX = 48f
     }
 }

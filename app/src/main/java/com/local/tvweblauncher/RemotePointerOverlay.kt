@@ -10,7 +10,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 
 class RemotePointerOverlay(context: Context) : FrameLayout(context) {
-    private val cursorSize = 32.dp()
+    private val cursorSize = 56.dp()
     private val cursor = CursorView(context)
     private val hint = TextView(context).apply {
         text = "长按确认开启光标；方向键移动；确认点击；返回关闭"
@@ -54,8 +54,18 @@ class RemotePointerOverlay(context: Context) : FrameLayout(context) {
     }
 
     fun movePointer(x: Float, y: Float) {
-        cursor.translationX = x - cursorSize / 2f
-        cursor.translationY = y - cursorSize / 2f
+        val targetX = x - cursorSize / 2f
+        val targetY = y - cursorSize / 2f
+        cursor.translationX = if (width > 0) {
+            targetX.coerceIn(0f, (width - cursorSize).coerceAtLeast(0).toFloat())
+        } else {
+            targetX
+        }
+        cursor.translationY = if (height > 0) {
+            targetY.coerceIn(0f, (height - cursorSize).coerceAtLeast(0).toFloat())
+        } else {
+            targetY
+        }
     }
 
     fun hidePointer() {
@@ -66,19 +76,30 @@ class RemotePointerOverlay(context: Context) : FrameLayout(context) {
     private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
 
     private class CursorView(context: Context) : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(250, 204, 21)
-            strokeWidth = 3f * resources.displayMetrics.density
+        private val density = resources.displayMetrics.density
+        private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            strokeWidth = 7f * density
             style = Paint.Style.STROKE
+        }
+        private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(250, 204, 21)
+            strokeWidth = 3f * density
+            style = Paint.Style.STROKE
+        }
+        private val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
         }
 
         override fun onDraw(canvas: Canvas) {
             val centerX = width / 2f
             val centerY = height / 2f
-            val radius = width.coerceAtMost(height) / 2f - paint.strokeWidth
-            canvas.drawCircle(centerX, centerY, radius, paint)
-            canvas.drawLine(0f, centerY, width.toFloat(), centerY, paint)
-            canvas.drawLine(centerX, 0f, centerX, height.toFloat(), paint)
+            val outerRadius = width.coerceAtMost(height) / 2f - outerPaint.strokeWidth / 2f
+            val innerRadius = outerRadius - (outerPaint.strokeWidth + innerPaint.strokeWidth) / 2f
+            canvas.drawCircle(centerX, centerY, outerRadius, outerPaint)
+            canvas.drawCircle(centerX, centerY, innerRadius, innerPaint)
+            canvas.drawCircle(centerX, centerY, 2f * density, centerPaint)
         }
     }
 
