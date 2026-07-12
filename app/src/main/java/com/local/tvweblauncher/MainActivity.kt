@@ -267,28 +267,13 @@ class MainActivity : Activity() {
                 useWideViewPort = true
                 mediaPlaybackRequiresUserGesture = browserPreferences.performanceMode
                 javaScriptCanOpenWindowsAutomatically = false
-                setSupportMultipleWindows(browserPreferences.adProtection)
+                setSupportMultipleWindows(false)
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                 setSupportZoom(true)
                 builtInZoomControls = false
                 displayZoomControls = false
             }
-            webChromeClient = object : WebChromeClient() {
-                override fun onCreateWindow(
-                    view: WebView,
-                    isDialog: Boolean,
-                    isUserGesture: Boolean,
-                    resultMsg: android.os.Message,
-                ): Boolean {
-                    if (browserPreferences.adProtection) return false
-
-                    val targetUrl = view.hitTestResult.extra ?: return false
-                    if (targetUrl.startsWith("http://") || targetUrl.startsWith("https://")) {
-                        view.loadUrl(targetUrl)
-                    }
-                    return false
-                }
-            }
+            webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(
                     view: WebView,

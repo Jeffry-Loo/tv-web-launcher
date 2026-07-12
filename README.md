@@ -67,7 +67,7 @@ For webpages whose buttons cannot receive D-pad focus:
 
 - The compact built-in filter covers common ad and tracking domains. It is intentionally small for low-memory TV devices and is not a complete ad blocker.
 - Only matching HTTP/HTTPS subresources are filtered. Main-page navigation is never blocked by the filter.
-- Popup and new-window requests are rejected while protection is enabled.
+- The WebView never creates a separate popup window. User-triggered new-window links may open in the current page and remain reachable with the Back button.
 - There is no rewarded-ad completion spoofing, membership bypass, content unlocking, site-specific script, decryption, or source extraction.
 
 ## Boundary

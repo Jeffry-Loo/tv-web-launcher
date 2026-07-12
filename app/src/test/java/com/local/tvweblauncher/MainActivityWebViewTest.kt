@@ -2,7 +2,6 @@ package com.local.tvweblauncher
 
 import android.content.Context
 import android.net.Uri
-import android.os.Message
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
@@ -41,7 +40,7 @@ class MainActivityWebViewTest {
         val webView = activity.findWebView()
 
         assertTrue(webView.settings.mediaPlaybackRequiresUserGesture)
-        assertTrue(webView.settings.supportMultipleWindows())
+        assertFalse(webView.settings.supportMultipleWindows())
         assertEquals(View.LAYER_TYPE_HARDWARE, webView.layerType)
     }
 
@@ -63,18 +62,12 @@ class MainActivityWebViewTest {
     }
 
     @Test
-    fun rejectsNewWindowWhenAdProtectionIsEnabled() {
+    fun disablesAutomaticAndMultipleWindowCreation() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val webView = activity.findWebView()
 
-        val created = shadowOf(webView).webChromeClient.onCreateWindow(
-            webView,
-            false,
-            true,
-            Message.obtain(),
-        )
-
-        assertFalse(created)
+        assertFalse(webView.settings.javaScriptCanOpenWindowsAutomatically)
+        assertFalse(webView.settings.supportMultipleWindows())
     }
 
     @Test
