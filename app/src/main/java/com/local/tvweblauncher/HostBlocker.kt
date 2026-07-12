@@ -40,6 +40,8 @@ class HostBlocker(blockedDomains: Set<String> = DEFAULT_BLOCKED_DOMAINS) {
             "union.youdao.com",
             "cnzz.com",
             "umeng.com",
+            "twtbagv.com",
+            "armrpxg.com",
         )
     }
 }

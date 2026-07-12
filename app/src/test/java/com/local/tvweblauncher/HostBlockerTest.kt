@@ -59,6 +59,8 @@ class HostBlockerTest {
             "union.youdao.com",
             "cnzz.com",
             "umeng.com",
+            "twtbagv.com",
+            "armrpxg.com",
         )
 
         blockedHosts.forEach { host ->
