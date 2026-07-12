@@ -72,9 +72,8 @@ class HostBlockerTest {
     fun defaultSetDoesNotContainContentSites() {
         val defaultBlocker = HostBlocker()
 
-        assertFalse(defaultBlocker.blocks("yinhuadm"))
-        assertFalse(defaultBlocker.blocks("yinhuadm.com"))
-        assertFalse(defaultBlocker.blocks("www.yinhuadm.com"))
+        assertFalse(defaultBlocker.blocks("content-site.example"))
+        assertFalse(defaultBlocker.blocks("www.content-site.example"))
         assertFalse(defaultBlocker.blocks("example.com"))
     }
 }
