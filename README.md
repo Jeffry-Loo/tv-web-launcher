@@ -9,8 +9,10 @@ This app is intentionally small:
 - Reopen the saved home URL directly on next launch.
 - Use a forced landscape layout for TV-style screens.
 - Show a readable error page when the main page fails to load.
+- Reduce background WebView work with an optional performance mode.
+- Block common ad/tracker subresources and reject popup windows with optional protection.
 
-It does not include any built-in media, manga, novel, or video source. It does not scrape pages, parse streams, block ads, bypass memberships, export cookies, or bypass website protection.
+It does not include any built-in media, manga, novel, or video source. It does not scrape pages, parse streams, bypass memberships or rewarded access, export cookies, or bypass website protection.
 
 ## Build
 
@@ -48,6 +50,8 @@ com.local.tvweblauncher/.MainActivity
 - Pressing Back inside a page goes back in WebView history when possible.
 - Pressing Back with no WebView history returns to the input screen.
 - Long-pressing a bookmark deletes it.
+- Performance mode is enabled by default. It requires a user gesture for media playback and pauses WebView work while the app is in the background.
+- Ad and popup protection is enabled by default. Both settings can be changed from the home screen and are saved locally.
 
 ## TV Remote Pointer
 
@@ -57,7 +61,15 @@ For webpages whose buttons cannot receive D-pad focus:
 - Use the D-pad to move the pointer.
 - Press Confirm/OK to tap at the pointer position.
 - Press Back once to hide the pointer and return to normal webpage navigation.
+- Hold a direction key to move continuously. Pointer movement scales for 720p, 1080p, and 4K screens.
+
+## Protection Scope
+
+- The compact built-in filter covers common ad and tracking domains. It is intentionally small for low-memory TV devices and is not a complete ad blocker.
+- Only matching HTTP/HTTPS subresources are filtered. Main-page navigation is never blocked by the filter.
+- Popup and new-window requests are rejected while protection is enabled.
+- There is no rewarded-ad completion spoofing, membership bypass, content unlocking, site-specific script, decryption, or source extraction.
 
 ## Boundary
 
-This is a neutral browser/bookmark launcher. The user controls what URLs they enter. The app does not contain source-specific logic, ad-skipping logic, decryption logic, or scraping logic.
+This is a neutral browser/bookmark launcher. The user controls what URLs they enter. The app does not contain source-specific logic, access-control bypasses, decryption logic, or scraping logic.
